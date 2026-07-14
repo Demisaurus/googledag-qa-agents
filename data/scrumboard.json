@@ -1,0 +1,73 @@
+{
+  "board": "Swag Labs Webshop",
+  "sprint": "Sprint 24",
+  "targetUrl": "https://www.saucedemo.com",
+  "notes": "Demo scrumbord voor de AI Agents Workshop. De acceptatiecriteria hieronder zijn de 'source of truth' waaruit de testplan-agent testcases genereert. De targetUrl is een echte, stabiele oefen-webshop waar de browser-agent tegenaan kan draaien. Standaard testgebruiker: standard_user / secret_sauce.",
+  "cards": [
+    {
+      "id": "SWAG-101",
+      "title": "Inloggen met geldige gegevens",
+      "type": "story",
+      "status": "In Review",
+      "priority": "High",
+      "description": "Als gebruiker wil ik kunnen inloggen met mijn gebruikersnaam en wachtwoord zodat ik de producten kan bekijken.",
+      "acceptanceCriteria": [
+        "Met gebruikersnaam 'standard_user' en wachtwoord 'secret_sauce' kom ik op de productenpagina (URL bevat /inventory.html).",
+        "De productenpagina toont een lijst met producten en een winkelmandje-icoon rechtsboven.",
+        "Na inloggen is er een hamburger-menu beschikbaar met een 'Logout'-optie."
+      ]
+    },
+    {
+      "id": "SWAG-102",
+      "title": "Foutmelding bij ongeldige login",
+      "type": "story",
+      "status": "In Review",
+      "priority": "High",
+      "description": "Als gebruiker wil ik een duidelijke foutmelding zien wanneer mijn inloggegevens niet kloppen.",
+      "acceptanceCriteria": [
+        "Bij een verkeerd wachtwoord verschijnt een foutmelding met de tekst 'Username and password do not match any user in this service'.",
+        "Bij de gebruiker 'locked_out_user' verschijnt een foutmelding dat de gebruiker is geblokkeerd (Sorry, this user has been locked out).",
+        "Bij een lege gebruikersnaam verschijnt de melding 'Username is required'."
+      ]
+    },
+    {
+      "id": "SWAG-140",
+      "title": "Product toevoegen aan winkelmandje",
+      "type": "story",
+      "status": "In Progress",
+      "priority": "Medium",
+      "description": "Als klant wil ik producten aan mijn winkelmandje toevoegen zodat ik ze later kan afrekenen.",
+      "acceptanceCriteria": [
+        "Als ik op 'Add to cart' klik bij 'Sauce Labs Backpack', verandert de knop naar 'Remove'.",
+        "De badge op het winkelmandje-icoon toont het aantal toegevoegde producten (1 na één toevoeging).",
+        "Op de winkelmandje-pagina (/cart.html) staat het toegevoegde product met de juiste naam en prijs."
+      ]
+    },
+    {
+      "id": "SWAG-155",
+      "title": "Afrekenen (checkout) van een bestelling",
+      "type": "story",
+      "status": "To Do",
+      "priority": "Medium",
+      "description": "Als klant wil ik mijn bestelling kunnen afronden door mijn gegevens in te vullen.",
+      "acceptanceCriteria": [
+        "Vanuit de winkelmandje-pagina leidt 'Checkout' naar een formulier voor voornaam, achternaam en postcode.",
+        "Na het invullen en op 'Continue' klikken zie ik een overzicht met het subtotaal (Item total).",
+        "Na 'Finish' verschijnt de bevestiging 'Thank you for your order!'."
+      ]
+    },
+    {
+      "id": "SWAG-160",
+      "title": "Producten sorteren op prijs",
+      "type": "story",
+      "status": "To Do",
+      "priority": "Low",
+      "description": "Als klant wil ik producten kunnen sorteren zodat ik snel het goedkoopste of duurste product vind.",
+      "acceptanceCriteria": [
+        "Er is een dropdown rechtsboven op de productenpagina om te sorteren.",
+        "Bij sortering 'Price (low to high)' staat het goedkoopste product ($7.99 Sauce Labs Onesie) bovenaan.",
+        "Bij sortering 'Price (high to low)' staat het duurste product bovenaan."
+      ]
+    }
+  ]
+}
