@@ -1,84 +1,52 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
 
 /**
- * Leest het (mock) scrumbord uit data/scrumboard.json.
- * Dit simuleert een bord-export uit bv. Jira/Azure Boards: elke card heeft
- * acceptatiecriteria die de "source of truth" vormen voor de testcases.
+ * Haalt de echte tickets (user stories) op van het workshop-scrumbord.
+ * API: GET https://scrum-board-navy.vercel.app/api/tickets
+ * Elk ticket heeft id, title, description (met daarin de acceptatiecriteria) en status.
+ * Overrid de basis-URL desgewenst via env SCRUM_BOARD_URL.
  */
 
-const cardSchema = z.object({
-  id: z.string(),
+const BOARD_URL = process.env.SCRUM_BOARD_URL ?? 'https://scrum-board-navy.vercel.app';
+
+const ticketSchema = z.object({
+  id: z.number(),
   title: z.string(),
-  type: z.string(),
-  status: z.string(),
-  priority: z.string(),
   description: z.string(),
-  acceptanceCriteria: z.array(z.string()),
+  status: z.string(),
 });
-
-/**
- * Zoekt data/scrumboard.json robuust: onder Mastra Studio draait het proces met een
- * andere working directory, dus we lopen vanaf de cwd omhoog tot we het bestand vinden.
- */
-function findBoardPath(): string {
-  let dir = process.cwd();
-  for (let i = 0; i < 8; i++) {
-    const candidate = resolve(dir, 'data', 'scrumboard.json');
-    if (existsSync(candidate)) return candidate;
-    const parent = dirname(dir);
-    if (parent === dir) break; // filesystem-root bereikt
-    dir = parent;
-  }
-  throw new Error(
-    'data/scrumboard.json niet gevonden (gezocht vanaf ' + process.cwd() + ' omhoog).',
-  );
-}
-
-async function loadBoard() {
-  const path = findBoardPath();
-  const raw = await readFile(path, 'utf-8');
-  return JSON.parse(raw) as {
-    board: string;
-    sprint: string;
-    targetUrl: string;
-    notes: string;
-    cards: z.infer<typeof cardSchema>[];
-  };
-}
 
 export const scrumboardTool = createTool({
   id: 'get-scrumboard-cards',
   description:
-    'Haalt cards (user stories) met acceptatiecriteria op van het scrumbord. ' +
-    'Filter optioneel op een specifieke card-id (bv. "SWAG-101"). Zonder filter komen alle cards terug. ' +
-    'Gebruik de acceptatiecriteria als basis voor concrete testcases.',
+    'Haalt tickets (user stories) op van het scrumbord via de API. De acceptatiecriteria staan in het ' +
+    'description-veld van elk ticket. Filter optioneel op een ticket-id (getal, bv. 6). Zonder filter komen ' +
+    'alle tickets terug. Gebruik de description/acceptatiecriteria als basis voor concrete testcases.',
   inputSchema: z.object({
-    cardId: z
-      .string()
+    ticketId: z
+      .number()
       .optional()
-      .describe('Optioneel: exacte card-id om te filteren, bijv. "SWAG-101". Leeg = alle cards.'),
+      .describe('Optioneel: ticket-id om te filteren, bv. 6. Leeg = alle tickets.'),
   }),
   outputSchema: z.object({
     board: z.string(),
-    sprint: z.string(),
-    targetUrl: z.string(),
-    cards: z.array(cardSchema),
+    count: z.number(),
+    tickets: z.array(ticketSchema),
   }),
   execute: async (inputData) => {
-    const board = await loadBoard();
-    const cards = inputData.cardId
-      ? board.cards.filter((c) => c.id.toLowerCase() === inputData.cardId!.toLowerCase())
-      : board.cards;
+    const res = await fetch(`${BOARD_URL}/api/tickets`);
+    if (!res.ok) {
+      throw new Error(`Scrumbord ophalen mislukt (${res.status}): ${await res.text()}`);
+    }
+    const data = (await res.json()) as { tickets: z.infer<typeof ticketSchema>[] };
+    const all = data.tickets ?? [];
+    const tickets = inputData.ticketId ? all.filter((t) => t.id === inputData.ticketId) : all;
 
     return {
-      board: board.board,
-      sprint: board.sprint,
-      targetUrl: board.targetUrl,
-      cards,
+      board: BOARD_URL,
+      count: tickets.length,
+      tickets,
     };
   },
 });

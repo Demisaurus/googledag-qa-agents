@@ -17,8 +17,10 @@ Roep deze skill aan vlak voordat je een pull request opent, of wanneer de gebrui
 1. **Bepaal de wijziging.** Draai `git diff --stat` en `git diff` (of `git diff main...HEAD`) om te zien
    wat er is veranderd. Vat kort samen welk gedrag/feature dit raakt.
 
-2. **Koppel aan acceptatiecriteria.** Lees `data/scrumboard.json`. Zoek de card(s) die bij deze wijziging
-   horen (op basis van bestandsnamen, functienamen of de PR-titel). Noteer de acceptatiecriteria.
+2. **Koppel aan acceptatiecriteria.** Haal de tickets op van het scrumbord
+   (`curl -s https://scrum-board-navy.vercel.app/api/tickets`). Zoek het/de ticket(s) die bij deze
+   wijziging horen (op basis van bestandsnamen, functienamen of de PR-titel). De acceptatiecriteria
+   staan in het `description`-veld van het ticket.
 
 3. **Controleer per criterium de dekking.** Geef voor elk acceptatiecriterium aan:
    - ✅ gedekt door de wijziging + (bestaande of nieuwe) test, of

@@ -1,0 +1,53 @@
+# Plaats dit bestand in je demo-webshop fork als:
+#   .github/workflows/pr-review.yml
+#
+# Vervang BEIDE keer <JOUW-MASTRA-VERCEL-URL> door de domein-URL van je op Vercel
+# gedeployde googledag-qa-agents (bv. https://googledag-qa-agents.vercel.app).
+# Let op: gebruik het DOMEIN, niet een specifieke deployment-URL.
+#
+# Er zijn GEEN GitHub secrets nodig in deze Action: de API-keys staan als
+# environment variables op je Vercel-deploy (ANTHROPIC_API_KEY, BROWSER_USE_API_KEY, GITHUB_TOKEN).
+
+name: PR Review Workflow
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  pr-review:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Create Workflow Run
+        id: create-run
+        run: |
+          response=$(curl -s -X POST \
+            -H "Content-Type: application/json" \
+            "https://<JOUW-MASTRA-VERCEL-URL>/api/workflows/prWorkflow/create-run")
+
+          echo "Create run response: $response"
+          runId=$(echo "$response" | jq -r '.runId // .id // .run_id // empty')
+
+          if [ -z "$runId" ] || [ "$runId" = "null" ]; then
+            echo "Error: Could not extract runId from response"
+            exit 1
+          fi
+
+          echo "runId=$runId" >> $GITHUB_OUTPUT
+
+      - name: Start Workflow Run
+        run: |
+          runId="${{ steps.create-run.outputs.runId }}"
+          prUrl="${{ github.event.pull_request.html_url }}"
+
+          payload=$(jq -n \
+            --arg prUrl "$prUrl" \
+            '{ "inputData": { "pullRequestUrl": $prUrl }, "runtimeContext": {} }')
+
+          echo "Request payload: $payload"
+
+          curl -s -X POST \
+            -H "Content-Type: application/json" \
+            -d "$payload" \
+            "https://<JOUW-MASTRA-VERCEL-URL>/api/workflows/prWorkflow/start-async?runId=$runId"

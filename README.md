@@ -1,97 +1,92 @@
 # Googledag — Agentic QA-pipeline (Mastra + Browser Use)
 
-Hands-on workshopproject: een **agentic pipeline** met eigen agents en tools, lokaal draaiend in de
-**Mastra Playground**. Twee agents werken samen:
+Een **PR-gedreven agentic testpijplijn**, lokaal draaibaar in de Mastra Playground én automatisch via
+GitHub Actions bij elke pull request. Twee agents werken samen:
 
-1. **Testplan-agent** — genereert concrete testcases uit **meerdere bronnen**: een GitHub pull request
-   én een scrumbord (met acceptatiecriteria).
+1. **Testplan-agent** — leest een **GitHub pull request** + de bijbehorende user story van het
+   **scrumbord** en genereert concrete testcases.
 2. **Browser-agent** — voert die testcases **zelfstandig uit in een echte browser** via Browser Use Cloud.
 
-Daarnaast zitten er **agent skills** in `.claude/skills/` voor agentic quality checks tijdens development.
-
-Alles is gethematiseerd rond de publieke oefen-webshop **https://www.saucedemo.com**, zodat de browser-agent
-tegen een échte, stabiele site kan draaien (login: `standard_user` / `secret_sauce`).
+Gebruikte workshop-apps:
+- **Demo Webshop** (fruitshop): https://demo-webshop.vercel.app
+- **Scrum Board** (user stories via API): https://scrum-board-navy.vercel.app/api/tickets
 
 ---
 
-## 1. Setup
+## 1. Setup (lokaal)
 
 Vereist: Node.js 20+ (getest op 22).
 
 ```shell
-npm install            # dependencies (staan al geïnstalleerd na scaffolding)
+npm install
 cp .env.example .env   # vul je keys in
+npm run dev            # -> http://localhost:4111
 ```
 
-Vul in `.env`:
+| Variabele             | Nodig voor            | Waar vandaan |
+|-----------------------|-----------------------|--------------|
+| `ANTHROPIC_API_KEY`   | beide agents          | console.anthropic.com |
+| `BROWSER_USE_API_KEY` | browser-agent         | cloud.browser-use.com/settings (`bu_...`) |
+| `GITHUB_TOKEN`        | PR-comments posten    | github.com → Developer settings → Tokens |
 
-| Variabele             | Nodig?      | Waar vandaan |
-|-----------------------|-------------|--------------|
-| `ANTHROPIC_API_KEY`   | verplicht   | https://console.anthropic.com — LLM voor beide agents |
-| `BROWSER_USE_API_KEY` | verplicht*  | https://cloud.browser-use.com/settings (begint met `bu_`) |
-| `GITHUB_TOKEN`        | optioneel   | github.com → Settings → Developer settings → Tokens. Alleen nodig voor private repos of hogere rate limits |
+## 2. De PR-workflow
 
-\* Alleen de browser-agent heeft de Browser Use-key nodig. De testplan-agent werkt zonder.
+De workflow **`prWorkflow`** neemt één input: een pull-request-URL. Stappen:
 
-## 2. Draaien in de Playground
+1. `generate-test-plan` — testplan-agent leest de PR + scrumbord-story → testcases
+2. `post-test-plan` — testplan als PR-comment
+3. `wait-for-preview` — wacht op de Vercel preview-URL (via de `vercel[bot]`-comment)
+4. `execute-tests` — browser-tests tegen de preview-URL
+5. `post-test-report` — rapport (✅/❌) als PR-comment
 
-```shell
-npm run dev
+Lokaal testen in de Playground: **Workflows → prWorkflow**, input:
+```json
+{ "pullRequestUrl": "https://github.com/<jij>/demo-webshop/pull/1" }
 ```
 
-Open **http://localhost:4111** (Mastra Studio/Playground). Daar vind je:
+## 3. CI/CD: automatisch draaien bij elke PR
 
-- **Agents → Testplan Agent** — vraag bv.:
-  > "Genereer testcases voor card SWAG-101."
-  of met een echte PR erbij:
-  > "Genereer testcases voor SWAG-140 en neem PR https://github.com/owner/repo/pull/123 mee."
+Architectuur: onze Mastra-pipeline draait **gehost op Vercel**; de `demo-webshop`-repo heeft een
+GitHub Action die bij een PR onze workflow triggert.
 
-- **Agents → Browser Agent** — plak een testcase en laat 'm uitvoeren, bv.:
-  > "Voer uit op https://www.saucedemo.com: log in met standard_user/secret_sauce en controleer dat de URL /inventory.html bevat."
+**a. Deploy deze repo naar Vercel**
+- vercel.com → Add New → Project → selecteer deze repo (`googledag-qa-agents`).
+- Environment Variables: `ANTHROPIC_API_KEY`, `BROWSER_USE_API_KEY`, `GITHUB_TOKEN`.
+- Deploy → noteer je domein-URL (bv. `https://googledag-qa-agents.vercel.app`).
 
-- **Workflows → qa-workflow** — de volledige pipeline in één run. Input:
-  ```json
-  { "cardId": "SWAG-101", "maxCases": 1 }
-  ```
-  → testplan-agent maakt de testcases → browser-agent voert de eerste `maxCases` uit → je krijgt een
-  markdown-rapport met geslaagd/gefaald.
+**b. Zet de Action in je demo-webshop fork**
+- Kopieer `ci/demo-webshop-pr-review.yml` uit deze repo naar `.github/workflows/pr-review.yml` in je
+  demo-webshop fork.
+- Vervang beide keer `<JOUW-MASTRA-VERCEL-URL>` door je Vercel-domein (het domein, niet een deployment-URL).
+- Geen GitHub secrets nodig — de keys staan op Vercel.
 
-> Tip: begin met `maxCases: 1` — elke browser-taak draait live in de cloud (~1–2 min en verbruikt credits).
+**c. Flow**
+1. Maak een user story op het scrumbord.
+2. Implementeer de feature in je demo-webshop fork (branch).
+3. Open een PR → Vercel bouwt een preview → de Action triggert onze pipeline →
+   testplan + testrapport verschijnen als PR-comments.
 
-## 3. Projectstructuur
+## 4. Projectstructuur
 
 ```
 src/mastra/
-  index.ts                     # registreert agents + workflow bij Mastra
-  schemas.ts                   # gedeeld zod-schema voor testcases/testplan
+  index.ts                     # agents + prWorkflow + VercelDeployer
+  github.ts                    # PR-URL parsen, comments lezen/posten, preview afwachten
+  browser-use.ts               # Browser Use Cloud client (taak starten + pollen)
   agents/
-    testplan-agent.ts          # genereert testcases uit PR + scrumbord
-    browser-agent.ts           # voert testcases uit via Browser Use
+    testplan-agent.ts          # testcases uit PR + scrumbord
+    browser-agent.ts           # voert testcases uit (interactief in de Studio)
   tools/
-    github-pr-tool.ts          # echte GitHub PR ophalen (titel, body, diffs)
-    scrumboard-tool.ts         # leest data/scrumboard.json
-    browser-use-tool.ts        # Browser Use Cloud v2: taak starten + pollen
+    github-pr-tool.ts          # PR ophalen
+    scrumboard-tool.ts         # scrumbord-API (tickets)
+    browser-use-tool.ts        # browser-taak als agent-tool
   workflows/
-    qa-workflow.ts             # bord/PR -> testplan -> browser -> rapport
-data/
-  scrumboard.json              # mock scrumbord met acceptatiecriteria
-.claude/skills/
-  qa-gate/                     # agentic quality-gate op de git-diff
-  diff-security-scan/          # lichte security-review op de git-diff
+    qa-workflow.ts             # prWorkflow (5 stappen)
+ci/
+  demo-webshop-pr-review.yml   # GitHub Action-template voor de demo-webshop repo
+.claude/skills/                # agentic quality checks tijdens development
 ```
 
-## 4. Agent skills (quality checks tijdens development)
+## 5. Agent skills
 
-In je AI-editor (Claude Code / Cursor) kun je de skills in `.claude/skills/` aanroepen op je huidige
-wijziging, vóór je een PR opent:
-
-- **qa-gate** — checkt testdekking van acceptatiecriteria, edge cases en regressierisico op de git-diff.
-- **diff-security-scan** — lichte security-review (secrets, injectie, authz) op de git-diff.
-
-Zo laat je al tijdens het coderen agentic checks meelopen.
-
-## 5. Zelf uitbreiden
-
-- Voeg cards toe in `data/scrumboard.json` (of vervang de tool door een echte Jira/Trello-koppeling).
-- Richt de browser-agent op je eigen applicatie: pas de `targetUrl` en `allowedDomains` aan.
-- Maak nieuwe tools met `createTool` en hang ze aan een agent via `tools: { ... }`.
+In je AI-editor (Claude Code) op je git-diff: **`/qa-gate`** (testdekking) en **`/diff-security-scan`**.
